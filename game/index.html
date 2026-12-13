@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the Mountain Calls — an ASCII roguelike</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f18; color: #e8e2d4;
+    font-family: ui-monospace, Menlo, Consolas, monospace; }
+  #wrap { width: 1280px; height: 720px; margin: 0 auto; padding: 10px 14px; display: flex; flex-direction: column; }
+  header { display: flex; align-items: baseline; gap: 16px; }
+  h1.title { font-size: 23px; margin: 0; letter-spacing: 1px; color: #ffd75e; white-space: nowrap; }
+  .subtitle { color: #9fb4cc; font-size: 12.5px; }
+  main { display: flex; gap: 12px; margin-top: 8px; flex: 1; min-height: 0; }
+  #map { background: #0d1420; border: 2px solid #33507a; border-radius: 8px; flex: none; }
+  #panel { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+  .card { background: #121c2e; border: 1px solid #2b4468; border-radius: 8px; padding: 6px 11px; }
+  .card p { margin: 2px 0; font-size: 12.2px; line-height: 1.27; }
+  .card h2 { margin: 0 0 3px; font-size: 17px; color: #ffd75e; }
+  .card h3 { margin: 0 0 3px; font-size: 14.5px; color: #ff8a7a; }
+  .quest { border-color: #8a6a1e; background: #1a1a26; }
+  .clue { color: #8fe3ff; }
+  .phase { color: #ffb35e; font-weight: bold; }
+  .note { color: #9fb4cc; }
+  .hp { color: #7ee08a; letter-spacing: -1px; }
+  .danger { border-color: #a02c3c; background: #241222; }
+  .threat { color: #ff9a8a; }
+  .opt { color: #ffe9b8; }
+  .legend p { font-size: 12.5px; color: #b8c6da; }
+  .credits { color: #7d90ab; font-style: italic; }
+  #log { margin-top: 7px; min-height: 60px; background: #0e1626; border: 1px solid #24395c;
+    border-radius: 8px; padding: 6px 12px; font-size: 13.5px; line-height: 1.4; color: #d8e2f0; }
+  #controls { margin-top: 6px; font-size: 13px; color: #9fb4cc; text-align: center; }
+  #end { position: fixed; inset: 0; background: rgba(5,8,14,0.72); display: flex; align-items: center; justify-content: center; }
+  #end[hidden] { display: none; }
+  .endbox { background: #121c2e; border: 2px solid #ffd75e; border-radius: 12px; padding: 28px 40px; text-align: center; max-width: 760px; }
+  .endbox h1 { color: #ffd75e; font-size: 30px; margin: 0 0 12px; }
+  .endbox p { font-size: 16px; margin: 7px 0; }
+  .endbox .big { font-size: 19px; color: #8fe3ff; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1 class="title">🏔 WHEN THE MOUNTAIN CALLS</h1>
+    <span class="subtitle">an ASCII roguelike · nine regions · one quest · gear decides what is safe · red tiles strike next turn</span>
+  </header>
+  <main>
+    <canvas id="map" width="792" height="468" aria-label="ASCII map of the mountain pass"></canvas>
+    <aside id="panel"></aside>
+  </main>
+  <div id="log" role="status" aria-live="polite"></div>
+  <div id="controls"></div>
+</div>
+<div id="end" hidden></div>
+<noscript><p style="padding:20px">When the Mountain Calls needs JavaScript — it runs entirely offline in your browser.</p></noscript>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
