@@ -1,72 +1,92 @@
-// A tiny static server for game/ (Node 22, standard library only), so an entry can be played
-// locally without a build step: `node serve.ts` serves game/ on http://localhost:8080.
-// It sends the MIME types a browser game needs, refuses any path outside game/, and otherwise
-// does nothing clever: this is a development convenience, not a web server for the internet.
-import { createReadStream, statSync } from 'node:fs';
+// Tiny static server for previewing "When the Mountain Calls" locally.
+//
+// Usage: node serve.ts [port]
+// The port may also come from the PORT environment variable; 8080 is
+// the default. We bind to the loopback interface only — this is a
+// development convenience, not something to expose to a network.
+
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(fileURLToPath(new URL('./game', import.meta.url)));
-const args = process.argv.slice(2);
-const portIndex = args.indexOf('--port');
-const requested = portIndex === -1 ? 8080 : Number(args[portIndex + 1]);
-const port = Number.isInteger(requested) && requested > 0 && requested < 65536 ? requested : 8080;
+const entryDir: string = dirname(fileURLToPath(import.meta.url));
+const gameRoot: string = resolve(entryDir, 'game');
 
-const MIME: Record<string, string> = {
+const requestedPort: string | undefined = process.argv[2] ?? process.env.PORT;
+const port: number = requestedPort === undefined ? 8080 : Number(requestedPort);
+if (!Number.isInteger(port) || port < 0 || port > 65535) {
+  console.error(`serve: invalid port "${requestedPort}"`);
+  process.exit(1);
+}
+
+// Content types for everything the game folder is expected to contain.
+const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
+  '.png': 'image/png',
   '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2',
-  '.glb': 'model/gltf-binary',
-  '.gltf': 'model/gltf+json',
-  '.bin': 'application/octet-stream',
-  '.wasm': 'application/wasm',
-  '.wav': 'audio/wav',
-  '.mp3': 'audio/mpeg',
-  '.ogg': 'audio/ogg',
   '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
 };
 
-createServer((request, response) => {
-  const url = new URL(request.url ?? '/', 'http://localhost');
+function sendText(res: ServerResponse, status: number, body: string): void {
+  res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end(body);
+}
+
+// Turn a request URL into an absolute path inside game/, or null when
+// the URL tries to escape that folder (encoded dots, backslashes, ...).
+function resolveRequestPath(rawUrl: string): string | null {
   let pathname: string;
   try {
-    pathname = decodeURIComponent(url.pathname);
+    pathname = decodeURIComponent(new URL(rawUrl, 'http://127.0.0.1').pathname);
   } catch {
-    response.writeHead(400).end('bad request');
+    return null;
+  }
+  if (pathname === '/') {
+    pathname = '/index.html';
+  }
+  const candidate: string = resolve(join(gameRoot, normalize(pathname)));
+  if (candidate !== gameRoot && !candidate.startsWith(gameRoot + sep)) {
+    return null;
+  }
+  return candidate;
+}
+
+function handle(req: IncomingMessage, res: ServerResponse): void {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    sendText(res, 405, 'Method not allowed\n');
     return;
   }
-  if (pathname.endsWith('/')) pathname += 'index.html';
-  const file = resolve(join(root, normalize(pathname)));
-  if (file !== root && !file.startsWith(root + sep)) {
-    response.writeHead(403).end('forbidden');
+  const filePath = resolveRequestPath(req.url ?? '/');
+  if (filePath === null) {
+    sendText(res, 403, 'Forbidden\n');
     return;
   }
-  let size: number;
-  try {
-    const stats = statSync(file);
-    if (!stats.isFile()) throw new Error('not a file');
-    size = stats.size;
-  } catch {
-    response.writeHead(404).end('not found');
+  if (!existsSync(filePath) || !statSync(filePath).isFile()) {
+    sendText(res, 404, 'Not found\n');
     return;
   }
-  response.writeHead(200, {
-    'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
-    'content-length': size,
-    'cache-control': 'no-store',
+  const type = MIME_TYPES[extname(filePath).toLowerCase()] ?? 'application/octet-stream';
+  const body = readFileSync(filePath);
+  // no-cache keeps local iteration honest: edits show up on reload
+  // instead of being masked by a stale browser copy.
+  res.writeHead(200, {
+    'Content-Type': type,
+    'Content-Length': body.byteLength,
+    'Cache-Control': 'no-cache',
   });
-  createReadStream(file).pipe(response);
-}).listen(port, '127.0.0.1', () => {
-  console.log(`game/ is on http://localhost:${port}`);
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
+const server = createServer(handle);
+server.listen(port, '127.0.0.1', () => {
+  console.log(`serve: When the Mountain Calls at http://127.0.0.1:${port}/`);
 });
